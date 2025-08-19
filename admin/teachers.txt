@@ -1,0 +1,159 @@
+<?php
+require_once '../config/db.php';
+require_once '../includes/auth.php';
+requireAuth();
+
+// Handle form submissions
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['add_teacher'])) {
+        // Add new teacher
+        $teacher_name = trim($_POST['teacher_name']);
+        $email = trim($_POST['email']);
+        $department = trim($_POST['department']);
+        
+        $stmt = $pdo->prepare("INSERT INTO teachers (teacher_name, email, department) VALUES (?, ?, ?)");
+        $stmt->execute([$teacher_name, $email, $department]);
+        
+        header("Location: teachers.php?success=Teacher added successfully");
+        exit();
+    } elseif (isset($_POST['update_teacher'])) {
+        // Update existing teacher
+        $teacher_id = (int)$_POST['teacher_id'];
+        $teacher_name = trim($_POST['teacher_name']);
+        $email = trim($_POST['email']);
+        $department = trim($_POST['department']);
+        
+        $stmt = $pdo->prepare("UPDATE teachers SET teacher_name = ?, email = ?, department = ? WHERE teacher_id = ?");
+        $stmt->execute([$teacher_name, $email, $department, $teacher_id]);
+        
+        header("Location: teachers.php?success=Teacher updated successfully");
+        exit();
+    } elseif (isset($_POST['delete_teacher'])) {
+        // Delete teacher
+        $teacher_id = (int)$_POST['teacher_id'];
+        
+        $stmt = $pdo->prepare("DELETE FROM teachers WHERE teacher_id = ?");
+        $stmt->execute([$teacher_id]);
+        
+        header("Location: teachers.php?success=Teacher deleted successfully");
+        exit();
+    }
+}
+
+// Get all teachers
+$teachers = $pdo->query("SELECT * FROM teachers ORDER BY teacher_name")->fetchAll();
+
+$title = "Manage Teachers";
+include '../includes/header.php';
+?>
+
+<div class="container">
+    <h1>Manage Teachers</h1>
+    
+    <?php if (isset($_GET['success'])): ?>
+        <div class="alert alert-success"><?= htmlspecialchars($_GET['success']) ?></div>
+    <?php endif; ?>
+    
+    <div class="grid-container">
+        <section class="teacher-list">
+            <h2>Existing Teachers</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Teacher Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($teachers as $teacher): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($teacher['teacher_name']) ?></td>
+                        <td><?= htmlspecialchars($teacher['email']) ?></td>
+                        <td><?= htmlspecialchars($teacher['department']) ?></td>
+                        <td>
+                            <button class="btn btn-sm edit-btn" 
+                                    data-id="<?= $teacher['teacher_id'] ?>"
+                                    data-name="<?= htmlspecialchars($teacher['teacher_name']) ?>"
+                                    data-email="<?= htmlspecialchars($teacher['email']) ?>"
+                                    data-department="<?= htmlspecialchars($teacher['department']) ?>">
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </section>
+        
+        <section class="teacher-form">
+            <h2 id="form-title">Add New Teacher</h2>
+            <form method="POST" id="teacher-form">
+                <input type="hidden" name="teacher_id" id="teacher_id">
+                
+                <div class="form-group">
+                    <label for="teacher_name">Teacher Name:</label>
+                    <input type="text" id="teacher_name" name="teacher_name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" name="email">
+                </div>
+                
+                <div class="form-group">
+                    <label for="department">Department:</label>
+                    <input type="text" id="department" name="department">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" name="add_teacher" id="submit-btn" class="btn">Add Teacher</button>
+                    <button type="button" id="cancel-btn" class="btn btn-secondary" style="display: none;">Cancel</button>
+                    <button type="submit" name="delete_teacher" id="delete-btn" class="btn btn-danger" style="display: none;">Delete Teacher</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+
+<script>
+// Handle edit button clicks
+document.querySelectorAll('.edit-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const teacherId = this.dataset.id;
+        const teacherName = this.dataset.name;
+        const email = this.dataset.email;
+        const department = this.dataset.department;
+        
+        document.getElementById('form-title').textContent = 'Edit Teacher';
+        document.getElementById('teacher_id').value = teacherId;
+        document.getElementById('teacher_name').value = teacherName;
+        document.getElementById('email').value = email;
+        document.getElementById('department').value = department;
+        
+        document.getElementById('submit-btn').name = 'update_teacher';
+        document.getElementById('submit-btn').textContent = 'Update Teacher';
+        document.getElementById('cancel-btn').style.display = 'inline-block';
+        document.getElementById('delete-btn').style.display = 'inline-block';
+    });
+});
+
+// Handle cancel button
+document.getElementById('cancel-btn').addEventListener('click', function() {
+    resetForm();
+});
+
+function resetForm() {
+    document.getElementById('form-title').textContent = 'Add New Teacher';
+    document.getElementById('teacher-form').reset();
+    document.getElementById('teacher_id').value = '';
+    
+    document.getElementById('submit-btn').name = 'add_teacher';
+    document.getElementById('submit-btn').textContent = 'Add Teacher';
+    document.getElementById('cancel-btn').style.display = 'none';
+    document.getElementById('delete-btn').style.display = 'none';
+}
+</script>
+
+<?php include '../includes/footer.php'; ?>
